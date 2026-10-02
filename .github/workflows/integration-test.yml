@@ -8,6 +8,8 @@ on:
     paths:
       - '.github/workflows/integration-test.yml'
       - 'docker-compose.yml'
+      # the test builds its .env from env.example (DS-5747), so it is an input
+      - 'env.example'
       - 'nginx/nginx-*'
       - 'scripts/swirl-*'
   pull_request:
@@ -16,6 +18,8 @@ on:
     paths:
       - '.github/workflows/integration-test.yml'
       - 'docker-compose.yml'
+      # the test builds its .env from env.example (DS-5747), so it is an input
+      - 'env.example'
       - 'nginx/nginx-*'
       - 'scripts/swirl-*'
 
