@@ -1,0 +1,28 @@
+name: Search-only profiles
+
+# Starts no containers and needs no secrets, so it also runs on the public mirror.
+on:
+  pull_request:
+    branches:
+      - main
+    paths:
+      - '.github/workflows/search-only-profiles.yml'
+      - 'docker-compose.yml'
+      - 'env.example'
+      - 'scripts/swirl-shared.sh'
+      - 'tests/test-search-only-profiles.sh'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  profiles:
+    name: Profiles and docker compose config
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Run the search-only profile tests
+        run: bash tests/test-search-only-profiles.sh
