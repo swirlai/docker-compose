@@ -32,6 +32,39 @@ docker compose logs -f swirl-init   # watch the one-time database setup complete
 
 Then open [http://localhost:8000/galaxy/](http://localhost:8000/galaxy/) and log in as `admin` with the `ADMIN_PASSWORD` you set.
 
+# Search-only mode
+
+Search-only mode runs SWIRL's search, ranking, de-duplication and version clustering without a language model service. The `ollama` container is not started, the chat and Assistant features are hidden, and the shipped Ollama AI Providers are kept inactive. It suits a license that has neither the chat API nor the Semantic Cache.
+
+One setting in `.env` controls it:
+
+| `SWIRL_SEARCH_ONLY` | Result |
+|---|---|
+| `auto` | On when `SWIRL_LICENSE` has neither `chat_api` nor `cache`. This is what `env.example` ships. |
+| `True` | Always on, whatever the license says. Use it when the license is not in `.env` yet. |
+| `False` | Always off, whatever the license says. |
+| unset or empty | Off. An install upgraded from an earlier bundle keeps its full stack until you add the line. |
+
+An explicit `True` or `False` wins over the license; the license is read only for `auto`. The application reads the same variable with the same rules, so the containers and the application agree.
+
+**Turn it on for an existing install.** Add one line to `.env`, then restart:
+
+```sh
+echo 'SWIRL_SEARCH_ONLY=True' | sudo tee -a .env && sudo systemctl restart swirl
+sudo docker rm -f swirl_ollama
+```
+
+The restart stops every container and starts the stack with the `search-only` profile in place of `svc`, so `swirl_ollama` is not started again; the second command removes the stopped container, because Compose does not remove a service that is simply no longer selected. If you start SWIRL by hand instead of the service, set `COMPOSE_PROFILES="search-only,db,setup"` in `.env` (in place of `svc,db,setup`) and run `docker compose up -d`.
+
+**Go back.** Set the line to `SWIRL_SEARCH_ONLY=False` (or delete it), restart the service, then re-activate the Ollama providers the mode switched off:
+
+```sh
+sudo systemctl restart swirl
+sudo docker compose exec swirl python manage.py search_only_sync --restore
+```
+
+This needs Docker Compose 2.20.2 or later (swirl's dependency on `ollama` is marked `required: false`).
+
 # Monitoring and Logs
 
 **Quick Start (docker compose)** — from this directory:
