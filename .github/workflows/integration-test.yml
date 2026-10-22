@@ -36,12 +36,15 @@ jobs:
       fail-fast: false
       matrix:
         scenario:
-          # What env.example gives a customer out of the box: profiles svc,db,setup.
-          - { name: default,      USE_NGINX: "false", MCP_ENABLED: "false" }
+          # What env.example gives a customer out of the box: profiles svc,db,setup. SEARCH_ONLY is
+          # pinned "False" so the full stack (with ollama) is tested whatever license the secret carries.
+          - { name: default,      USE_NGINX: "false", MCP_ENABLED: "false", SEARCH_ONLY: "False" }
           # Reverse proxy in front, no TLS (certbot/ACME needs a real FQDN, so TLS stays out of CI).
-          - { name: nginx-no-tls, USE_NGINX: "true",  MCP_ENABLED: "false" }
+          - { name: nginx-no-tls, USE_NGINX: "true",  MCP_ENABLED: "false", SEARCH_ONLY: "False" }
           # MCP server; the one-time setup job provisions the API token from SWIRL_MCP_TOKEN.
-          - { name: mcp,          USE_NGINX: "false", MCP_ENABLED: "true" }
+          - { name: mcp,          USE_NGINX: "false", MCP_ENABLED: "true",  SEARCH_ONLY: "False" }
+          # Search-only mode: the same stack without the ollama container (profile search-only).
+          - { name: search-only,  USE_NGINX: "false", MCP_ENABLED: "false", SEARCH_ONLY: "True" }
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -62,6 +65,7 @@ jobs:
           SWIRL_ENV_B64: ${{ secrets.SWIRL_ENV }}
           SCENARIO_USE_NGINX: ${{ matrix.scenario.USE_NGINX }}
           SCENARIO_MCP_ENABLED: ${{ matrix.scenario.MCP_ENABLED }}
+          SCENARIO_SEARCH_ONLY: ${{ matrix.scenario.SEARCH_ONLY }}
         run: |
           set -euo pipefail
           [ -n "$SWIRL_ENV_B64" ] || { echo "::error::SWIRL_ENV secret is empty"; exit 1; }
@@ -99,6 +103,7 @@ jobs:
           over["USE_LOCAL_POSTGRES"] = "true"
           over["USE_NGINX"] = os.environ["SCENARIO_USE_NGINX"]
           over["MCP_ENABLED"] = os.environ["SCENARIO_MCP_ENABLED"]
+          over["SWIRL_SEARCH_ONLY"] = os.environ["SCENARIO_SEARCH_ONLY"]
           if over["MCP_ENABLED"] == "true" and blank(over.get("SWIRL_MCP_TOKEN", "")):
               over["SWIRL_MCP_TOKEN"] = secrets.token_hex(20)  # 40 chars: the DRF token key column is varchar(40)
           lines, seen = [], set()
@@ -118,7 +123,7 @@ jobs:
           PY
           rm -f secret.env
           echo "--- effective bundle pins and switches ---"
-          grep -E '^(SWIRL_PATH|SWIRL_VERSION|TIKA_VERSION|USE_NGINX|USE_TLS|USE_LOCAL_POSTGRES|MCP_ENABLED)=' .env
+          grep -E '^(SWIRL_PATH|SWIRL_VERSION|TIKA_VERSION|USE_NGINX|USE_TLS|USE_LOCAL_POSTGRES|MCP_ENABLED|SWIRL_SEARCH_ONLY)=' .env
 
       # scripts/swirl-service.sh starts with --pull never, exactly as on a customer host.
       - name: Pull the images the bundle pins
@@ -140,7 +145,7 @@ jobs:
             grep -q 'Docker Compose Up with profiles:' swirl-service.out && break
             sleep 5
           done
-          PROFILES=$(grep -oE 'Docker Compose Up with profiles: [a-z,]+' swirl-service.out | head -1 | sed 's/.*: //')
+          PROFILES=$(grep -oE 'Docker Compose Up with profiles: [a-z,-]+' swirl-service.out | head -1 | sed 's/.*: //')
           [ -n "$PROFILES" ] || { echo "::error::swirl-service.sh never reached compose up"; tail -60 swirl-service.out; exit 1; }
           echo "profiles chosen by the script: $PROFILES"
           echo "COMPOSE_PROFILES=$PROFILES" >> "$GITHUB_ENV"
@@ -160,6 +165,18 @@ jobs:
         env:
           HEALTH_TIMEOUT_SECONDS: '600'
         run: sh scripts/check-service-health.sh
+
+      # Search-only mode must not start the language model container; the default scenarios must.
+      - name: Check the ollama container matches the mode
+        run: |
+          PRESENT=$(docker compose --profile all ps -a --format '{{.Service}}' | sort -u)
+          if [ "${{ matrix.scenario.SEARCH_ONLY }}" = "True" ]; then
+            ! echo "$PRESENT" | grep -qx ollama || { echo "::error::ollama is running in search-only mode"; exit 1; }
+            echo "search-only: no ollama container, as expected"
+          else
+            echo "$PRESENT" | grep -qx ollama || { echo "::error::ollama is missing from the full stack"; exit 1; }
+            echo "full stack: ollama present, as expected"
+          fi
 
       - name: Show container state and logs on failure
         if: failure()

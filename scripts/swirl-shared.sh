@@ -4,9 +4,51 @@
 ####
 set -e
 
+# Search-only mode: SWIRL runs without the Ollama language model container.
+# Returns 0 (true) when the mode is on, 1 otherwise. Reads SWIRL_SEARCH_ONLY:
+#   true / 1 / yes / on   on
+#   false / 0 / no / off  off
+#   auto                  on when SWIRL_LICENSE carries neither chat_api nor cache
+#   unset, empty, other   off, so an existing install keeps its current stack
+# An explicit true or false always wins over the licence. The application reads
+# the same variable with the same rules (swirl/search_only.py), so the stack and
+# the app agree. The licence signature is checked by the application, not here.
+search_only_enabled() {
+    local setting
+    setting="$(printf '%s' "${SWIRL_SEARCH_ONLY:-}" | tr -d "\"' " | tr '[:upper:]' '[:lower:]')"
+    case "$setting" in
+        true|1|yes|on)
+            return 0
+            ;;
+        false|0|no|off|"")
+            return 1
+            ;;
+        auto)
+            # No licence text means nothing to derive from: keep the full stack.
+            if [ -z "${SWIRL_LICENSE:-}" ]; then
+                return 1
+            fi
+            if printf '%s' "$SWIRL_LICENSE" | grep -Eiq '"(chat_api|cache)"[[:space:]]*:[[:space:]]*"?true"?'; then
+                return 1
+            fi
+            return 0
+            ;;
+        *)
+            echo "[WARN] SWIRL_SEARCH_ONLY='${SWIRL_SEARCH_ONLY}' is not true, false or auto; treating it as false." >&2
+            return 1
+            ;;
+    esac
+}
+
 # Function to determine active Docker Compose profiles based on environment variables
 get_active_profiles() {
     local profiles="svc"
+
+    # Search-only mode swaps the svc profile for search-only: the same services
+    # without the ollama container (see docker-compose.yml).
+    if search_only_enabled; then
+        profiles="search-only"
+    fi
 
     if [ "${USE_LOCAL_POSTGRES:-false}" = "true" ]; then
         profiles="$profiles,db"

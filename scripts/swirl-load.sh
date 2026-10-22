@@ -49,6 +49,13 @@ python swirl.py config_default_api_settings
 
 echo "msal and oauth config loading completed"
 
+# Search-only mode (SWIRL_SEARCH_ONLY in .env): keep the local Ollama AI Provider
+# rows inactive. Does nothing when the mode is off. A SWIRL version that predates
+# the command only prints the warning; the start-up goes on.
+if ! python manage.py search_only_sync; then
+  echo "WARNING: search_only_sync did not run; AI Provider rows were not synced to SWIRL_SEARCH_ONLY" >&2
+fi
+
 # Wait for other services to initialize (e.g., database, search engines)
 sleep 30
 

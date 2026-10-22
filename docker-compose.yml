@@ -85,7 +85,7 @@ services:
       retries: 5
 
   redis-broker:
-    profiles: ["all", "svc", "redis"]
+    profiles: ["all", "svc", "redis", "search-only"]
     image: redis:${REDIS_VERSION:-7}
     container_name: swirl_redis_broker
     networks: ["swirl"]
@@ -96,7 +96,7 @@ services:
       retries: 5
 
   redis-cache:
-    profiles: ["all", "svc", "redis"]
+    profiles: ["all", "svc", "redis", "search-only"]
     image: redis:${REDIS_VERSION:-7}
     container_name: swirl_redis_cache
     networks: ["swirl"]
@@ -106,7 +106,7 @@ services:
       timeout: 5s
       retries: 5
   qdrant:
-    profiles: ["all", "svc", "qdrant"]
+    profiles: ["all", "svc", "qdrant", "search-only"]
     image: qdrant/qdrant:${QDRANT_VERSION:-v1.18.2}
     container_name: swirl_qdrant
     restart: always
@@ -115,7 +115,7 @@ services:
       - qdrant_data:/qdrant/storage
 
   seaweedfs:
-    profiles: ["all", "svc", "seaweedfs"]
+    profiles: ["all", "svc", "seaweedfs", "search-only"]
     image: chrislusf/seaweedfs:${SEAWEEDFS_VERSION:-4.36}
     container_name: swirl_seaweedfs
     restart: always
@@ -164,7 +164,7 @@ services:
         condition: service_healthy
 
   tika:
-    profiles: ["all", "svc", "tika"]
+    profiles: ["all", "svc", "tika", "search-only"]
     image: swirlai/release-tika-enterprise:${TIKA_VERSION}
     container_name: swirl_tika
     networks: ["swirl"]
@@ -186,7 +186,7 @@ services:
         condition: service_healthy
 
   swirl-init:
-    profiles: ["all", "svc", "swirl"]
+    profiles: ["all", "svc", "swirl", "search-only"]
     image: ${SWIRL_PATH:-swirlai/release-swirl-search-enterprise}:${SWIRL_VERSION}
     container_name: swirl_app_init
     env_file:
@@ -195,7 +195,7 @@ services:
     command: ["python", "swirl.py", "migrate", "-v"]
 
   swirl:
-    profiles: ["all", "svc", "swirl"]
+    profiles: ["all", "svc", "swirl", "search-only"]
     image: ${SWIRL_PATH:-swirlai/release-swirl-search-enterprise}:${SWIRL_VERSION}
     container_name: swirl_app
     env_file:
@@ -213,8 +213,12 @@ services:
         condition: service_started
       tika:
         condition: service_started
+      # required: false lets the stack start without the ollama service, which
+      # the search-only profile does not include (Compose 2.20.2 or later).
+      # With ollama in the active profiles, swirl waits for it exactly as before.
       ollama:
         condition: service_started
+        required: false
       swirl-init:
         condition: service_completed_successfully
     command: ["/bin/bash","/tmp/swirl-load.sh"]
