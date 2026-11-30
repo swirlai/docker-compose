@@ -58,6 +58,7 @@ This page documents the helper scripts used to install, run, back up, and manage
   Shared helper file sourced by other scripts.
   - Provides `get_active_profiles`, which computes the Docker Compose profiles to use based on environment settings such as `USE_LOCAL_POSTGRES`, `USE_NGINX`, `USE_TLS`, `USE_CERT`, `MCP_ENABLED`, `SWIRL_SEARCH_ONLY`, and whether the one-time setup job has completed.
   - Provides `search_only_enabled`, which decides whether search-only mode is on from `SWIRL_SEARCH_ONLY` (`True`, `False` or `auto`, which reads `SWIRL_LICENSE`). When it is on, `get_active_profiles` returns `search-only` in place of `svc`, so the `ollama` container is not started. See the Search-only mode section of the README.
+  - Sets `SWIRL_PUBLISH_ADDRESS` and `SWIRL_TRUSTED_PROXY_COUNT` from `USE_NGINX` unless `.env` sets them: `127.0.0.1` and `1` with Nginx; every host address and `0` without.
 
 ---
 

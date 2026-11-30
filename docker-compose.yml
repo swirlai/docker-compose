@@ -200,8 +200,14 @@ services:
     container_name: swirl_app
     env_file:
       - .env
+    environment:
+      # How many proxies in front of SWIRL add the address they saw to
+      # X-Forwarded-For. The start scripts set 1 when USE_NGINX=true.
+      SWIRL_TRUSTED_PROXY_COUNT: "${SWIRL_TRUSTED_PROXY_COUNT:-0}"
     ports:
-      - "${SWIRL_PORT:-8000}:${SWIRL_PORT:-8000}"
+      # The start scripts publish this on 127.0.0.1 when USE_NGINX=true,
+      # so that Nginx is the way in from other machines.
+      - "${SWIRL_PUBLISH_PREFIX:-}${SWIRL_PORT:-8000}:${SWIRL_PORT:-8000}"
     depends_on:
       redis-broker:
         condition: service_healthy
