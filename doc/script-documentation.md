@@ -57,6 +57,7 @@ This page documents the helper scripts used to install, run, back up, and manage
 - **`swirl-shared.sh`**
   Shared helper file sourced by other scripts.
   - Provides `get_active_profiles`, which computes the Docker Compose profiles to use based on environment settings such as `USE_LOCAL_POSTGRES`, `USE_NGINX`, `USE_TLS`, `USE_CERT`, `MCP_ENABLED`, and whether the one-time setup job has completed.
+  - Sets `SWIRL_PUBLISH_ADDRESS` and `SWIRL_TRUSTED_PROXY_COUNT` from `USE_NGINX` unless `.env` sets them: `127.0.0.1` and `1` with Nginx; every host address and `0` without.
 
 ---
 

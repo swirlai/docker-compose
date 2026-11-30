@@ -41,6 +41,12 @@ Enterprise Docker registry without requiring manual login each time.
 In this scenario, the service runs without TLS and can be run with our without Nginx.
 If Nginx is not used, the service can be accessed directly via the SWIRL port (default 8000).
 
+When `USE_NGINX=true`, Nginx is the way in from other machines: the start scripts publish
+the SWIRL port on `127.0.0.1` only and set `SWIRL_TRUSTED_PROXY_COUNT=1`, which tells SWIRL
+that one proxy adds the visitor's address to `X-Forwarded-For`. To change either, set
+`SWIRL_PUBLISH_ADDRESS` or `SWIRL_TRUSTED_PROXY_COUNT` in `.env`. If another proxy or load
+balancer sits in front of Nginx and adds to that header, raise the count by one for each.
+
 This is primarily intended for development and testing purposes.
 
 ```bash

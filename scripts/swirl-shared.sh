@@ -4,6 +4,20 @@
 ####
 set -e
 
+# With Nginx in front, Nginx is the way in: SWIRL's own port is published on
+# this host only, and SWIRL is told that one proxy adds the visitor's address
+# to X-Forwarded-For. Without Nginx, SWIRL is reached on its own port and
+# ignores that header. A value set in .env wins in both cases.
+if [ "${USE_NGINX:-false}" = "true" ]; then
+    export SWIRL_PUBLISH_ADDRESS="${SWIRL_PUBLISH_ADDRESS:-127.0.0.1}"
+    export SWIRL_TRUSTED_PROXY_COUNT="${SWIRL_TRUSTED_PROXY_COUNT:-1}"
+else
+    export SWIRL_PUBLISH_ADDRESS="${SWIRL_PUBLISH_ADDRESS:-}"
+    export SWIRL_TRUSTED_PROXY_COUNT="${SWIRL_TRUSTED_PROXY_COUNT:-0}"
+fi
+# docker-compose.yml puts this in front of the published port ("127.0.0.1:").
+export SWIRL_PUBLISH_PREFIX="${SWIRL_PUBLISH_ADDRESS:+${SWIRL_PUBLISH_ADDRESS}:}"
+
 # Function to determine active Docker Compose profiles based on environment variables
 get_active_profiles() {
     local profiles="svc"
