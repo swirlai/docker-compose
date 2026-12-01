@@ -150,7 +150,10 @@ services:
       SWIRL_MCP_BASE_URL: "http://swirl:${SWIRL_PORT:-8000}"
       SWIRL_MCP_TOKEN: ${SWIRL_MCP_TOKEN:-}
     ports:
-      - "${SWIRL_MCP_PORT:-8675}:8675"
+      # The MCP endpoint does not authenticate its callers: whoever reaches
+      # it acts as the SWIRL user the token belongs to. It is published on
+      # this host only unless SWIRL_MCP_PUBLISH_ADDRESS says otherwise.
+      - "${SWIRL_MCP_PUBLISH_ADDRESS:-127.0.0.1}:${SWIRL_MCP_PORT:-8675}:8675"
     healthcheck:
       # The MCP endpoint answers non-protocol GETs with 4xx — any HTTP
       # response at all means the server is up.

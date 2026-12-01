@@ -65,16 +65,19 @@ python swirl.py load_branding
 # Point the preloaded Ollama AI Providers at the ollama sidecar
 python manage.py reconcile_ollama_url
 
-# Provision the DRF token the built-in MCP sidecar authenticates with
-if [ -n "$SWIRL_MCP_TOKEN" ]; then
-  echo "MCP Support: provisioning admin token for the MCP sidecar"
-  python manage.py ensure_token admin
-fi
-
 # Optionally SWIRL API User if environment variables are set
 if [ -n "$SWIRL_API_USERNAME" ] && [ -n "$SWIRL_API_PASSWORD" ]; then
   echo "MCP Support: Creating SWIRL API user: $SWIRL_API_USERNAME"
   python manage.py shell -c "from django.contrib.auth.models import User, Group; user=User.objects.create_user(username='${SWIRL_API_USERNAME}', password='${SWIRL_API_PASSWORD}'); group, _ = Group.objects.get_or_create(name='swirl_auto_provisioned_group'); user.groups.add(group)"
+fi
+
+# Provision the API token the built-in MCP sidecar authenticates with. Every
+# MCP request acts as this SWIRL user. The default is admin; SWIRL_MCP_USER
+# names another account, for example the API user created just above.
+if [ -n "$SWIRL_MCP_TOKEN" ]; then
+  MCP_USER="${SWIRL_MCP_USER:-admin}"
+  echo "MCP Support: provisioning the MCP sidecar's token for user: $MCP_USER"
+  python manage.py ensure_token "$MCP_USER"
 fi
 
 # Mark one-time setup as complete (only reached if everything succeeded)
