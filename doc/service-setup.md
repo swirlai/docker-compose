@@ -126,8 +126,8 @@ FYI, on first execution [scripts/swirl-service.sh](../scripts/swirl-service.sh) 
 the `certbot/conf` directory with the necessary configuration files for Certbot:
 ```bash
 mkdir -p certbot/conf
-curl -o certbot/conf/options-ssl-nginx.conf https://raw.githubusercontent.com/certbot/certbot/master/certbot-nginx/certbot_nginx/_internal/tls_configs/options-ssl-nginx.conf
-curl -o certbot/conf/ssl-dhparams.pem https://raw.githubusercontent.com/certbot/certbot/master/certbot/certbot/ssl-dhparams.pem
+curl -fsSL -o certbot/conf/options-ssl-nginx.conf https://raw.githubusercontent.com/certbot/certbot/main/certbot/src/certbot/_internal/plugins/nginx/tls_configs/options-ssl-nginx.conf
+curl -fsSL -o certbot/conf/ssl-dhparams.pem https://raw.githubusercontent.com/certbot/certbot/main/certbot/src/certbot/ssl-dhparams.pem
 ```
 
 ## Database

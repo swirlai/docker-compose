@@ -114,8 +114,11 @@ if [ "$USE_TLS" == "true" ]; then
                 error "curl is not installed. Please install curl to fetch Certbot configuration files or Install them manually (see 'TLS Configuration with Let's Encrypt & Certbot (optional)' section of Readme)"
             fi
             sudo  mkdir -p "$PARENT_DIR/certbot/conf"
-            sudo curl -o "$PARENT_DIR/certbot/conf/options-ssl-nginx.conf" https://raw.githubusercontent.com/certbot/certbot/master/certbot-nginx/certbot_nginx/_internal/tls_configs/options-ssl-nginx.conf
-            sudo curl -o  "$PARENT_DIR/certbot/conf/ssl-dhparams.pem" https://raw.githubusercontent.com/certbot/certbot/master/certbot/certbot/ssl-dhparams.pem
+            # -f: a moved file must fail here, not be saved as an error page that Nginx then reads.
+            sudo curl -fsSL -o "$PARENT_DIR/certbot/conf/options-ssl-nginx.conf" https://raw.githubusercontent.com/certbot/certbot/main/certbot/src/certbot/_internal/plugins/nginx/tls_configs/options-ssl-nginx.conf \
+                || error "Could not fetch options-ssl-nginx.conf for Certbot. See doc/service-setup.md to add it by hand."
+            sudo curl -fsSL -o "$PARENT_DIR/certbot/conf/ssl-dhparams.pem" https://raw.githubusercontent.com/certbot/certbot/main/certbot/src/certbot/ssl-dhparams.pem \
+                || error "Could not fetch ssl-dhparams.pem for Certbot. See doc/service-setup.md to add it by hand."
         fi
     fi
 fi
