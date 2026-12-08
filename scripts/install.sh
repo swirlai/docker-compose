@@ -188,4 +188,3 @@ fi
 #touch "$SERVICE_SETUP_FLAG"
 log "Host setup complete"
 exit 0
-fi
