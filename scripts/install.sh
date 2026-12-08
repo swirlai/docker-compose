@@ -80,6 +80,22 @@ if [ ! -f "$ENV_FILE" ]; then
     if [ -f "$EXAMPLE_ENV_FILE" ]; then
         cp "$EXAMPLE_ENV_FILE" "$ENV_FILE"
         log ".env file created successfully."
+        # DS-5786: give this deployment its own Django SECRET_KEY. Without one in
+        # .env, SWIRL runs on the key built into the image, which is the same in
+        # every copy of SWIRL. Only a newly created .env gets one: changing the key
+        # of a running deployment signs everyone out.
+        if command -v openssl >/dev/null 2>&1; then
+          __NEW_SECRET_KEY="$(openssl rand -hex 32)"
+        else
+          __NEW_SECRET_KEY="$(LC_ALL=C tr -dc 'a-f0-9' < /dev/urandom | head -c 64)"
+        fi
+        if [ "${#__NEW_SECRET_KEY}" -ge 64 ]; then
+          printf '\n# Generated for this deployment on first run. Keep it; every SWIRL container reads it.\nSECRET_KEY="%s"\n' "$__NEW_SECRET_KEY" >> "$ENV_FILE"
+          log "Generated a SECRET_KEY for this deployment in .env."
+        else
+          error "Could not generate a SECRET_KEY. Set SECRET_KEY in .env yourself (see env.example)."
+        fi
+        unset __NEW_SECRET_KEY
     else
         error ".env.example file not found. Cannot create .env file."
         exit 1
