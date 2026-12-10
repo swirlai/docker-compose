@@ -183,6 +183,92 @@ jobs:
             echo "full stack: ollama present, as expected"
           fi
 
+      # docker-compose.yml puts the data stores on SWIRL's own network. A container
+      # on the network of Nginx, Certbot and MCP, or on Tika's, must reach SWIRL
+      # and none of the data stores.
+      - name: Check which networks reach the data stores
+        run: |
+          set -euo pipefail
+          probe() {
+            docker run --rm --network "$1" busybox:1.37 sh -c 'nc -w 3 "$0" "$1" </dev/null' "$2" "$3" >/dev/null 2>&1
+          }
+          # The probe itself works: on SWIRL's own network the stores answer.
+          for target in "postgres 5432" "redis-broker 6379" "qdrant 6333"; do
+            set -- $target
+            probe swirl_network "$1" "$2" || { echo "::error::$1 does not answer on swirl_network; the probe proves nothing"; exit 1; }
+          done
+          echo "swirl_network: postgres, redis-broker and qdrant answer"
+          for net in swirl_edge_network swirl_tika_network; do
+            probe "$net" swirl 8000 || { echo "::error::swirl is not reachable from $net"; exit 1; }
+            for target in "postgres 5432" "redis-broker 6379" "redis-cache 6379" "qdrant 6333" "seaweedfs 8333"; do
+              set -- $target
+              if probe "$net" "$1" "$2"; then
+                echo "::error::$1 is reachable from $net"
+                exit 1
+              fi
+            done
+            echo "$net: swirl answers; no data store does"
+          done
+          docker exec swirl_app curl -sf -o /dev/null --max-time 15 http://tika:9998/version \
+            || { echo "::error::swirl cannot reach tika"; exit 1; }
+          echo "swirl reaches tika"
+
+      # A real request over each path that crosses from one network to another.
+      # Nginx is the way in for browsers, and Certbot waits for Nginx under the
+      # name "nginx" before it asks for a certificate.
+      - name: Send a request through Nginx to SWIRL
+        if: matrix.scenario.USE_NGINX == 'true'
+        run: |
+          set -euo pipefail
+          CODE=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 http://localhost/swirl/health/celery/)
+          [ "$CODE" = "200" ] || { echo "::error::SWIRL's health endpoint through Nginx answered $CODE"; exit 1; }
+          echo "Nginx passes a request to SWIRL: 200"
+          docker run --rm --network swirl_edge_network busybox:1.37 sh -c 'nc -w 3 nginx 80 </dev/null' \
+            || { echo "::error::nginx does not answer by name on swirl_edge_network"; exit 1; }
+          echo "nginx answers by name on the network Certbot is on"
+
+      # An MCP client asks for the list of sources: MCP has to reach SWIRL, and
+      # SWIRL its database, for the answer to come back.
+      - name: Call a tool through the MCP server
+        if: matrix.scenario.MCP_ENABLED == 'true'
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import json, sys, urllib.request
+          URL = "http://127.0.0.1:8675/mcp"
+
+          def post(body, extra):
+              headers = {"Content-Type": "application/json",
+                         "Accept": "application/json, text/event-stream", **extra}
+              req = urllib.request.Request(URL, data=json.dumps(body).encode(), method="POST", headers=headers)
+              with urllib.request.urlopen(req, timeout=120) as resp:
+                  raw = resp.read().decode()
+                  session = resp.headers.get("mcp-session-id")
+              messages = [json.loads(line[5:]) for line in raw.splitlines() if line.startswith("data:")]
+              if not messages and raw.strip():
+                  messages = [json.loads(raw)]
+              return messages, session
+
+          messages, session = post({"jsonrpc": "2.0", "id": 1, "method": "initialize", "params": {
+              "protocolVersion": "2025-06-18", "capabilities": {},
+              "clientInfo": {"name": "compose-integration-test", "version": "1"}}}, {})
+          version = messages[0]["result"]["protocolVersion"]
+          extra = {"MCP-Protocol-Version": version}
+          if session:
+              extra["Mcp-Session-Id"] = session
+          post({"jsonrpc": "2.0", "method": "notifications/initialized"}, extra)
+          messages, _ = post({"jsonrpc": "2.0", "id": 2, "method": "tools/call",
+                              "params": {"name": "list_providers", "arguments": {}}}, extra)
+          answer = next(m for m in messages if m.get("id") == 2)
+          result = answer.get("result") or {}
+          text = json.dumps(result)
+          if "error" in answer or result.get("isError") or "providers" not in text:
+              print("::error::the MCP tool call did not return the list of sources")
+              print(json.dumps(answer)[:600])
+              sys.exit(1)
+          print("MCP tool list_providers answered through SWIRL (protocol %s)" % version)
+          PY
+
       - name: Show container state and logs on failure
         if: failure()
         run: |

@@ -13,7 +13,7 @@ services:
       USE_CERT: ${USE_CERT:-false}
       USE_NGINX: ${USE_NGINX:-false}
       USE_TLS: ${USE_TLS:-false}
-    networks: ["swirl"]
+    networks: ["swirl_edge"]
     volumes:
       - ./nginx/nginx.template:/etc/nginx/nginx.template:ro
       # The TLS template and Certbot's reload signal: Nginx switches to TLS and
@@ -51,7 +51,7 @@ services:
       interval: 30s
       timeout: 10s
       retries: 5
-    networks: ["swirl"]
+    networks: ["swirl_edge"]
     depends_on:
       nginx:
         condition: service_started
@@ -133,7 +133,7 @@ services:
     restart: always
     env_file:
       - .env
-    networks: [ "swirl" ]
+    networks: ["swirl_edge"]
     command: ["python", "-m", "swirl_mcp", "--transport", "http", "--host", "0.0.0.0"]
     environment:
       SWIRL_MCP_BASE_URL: "http://swirl:${SWIRL_PORT:-8000}"
@@ -159,7 +159,7 @@ services:
     profiles: ["all", "svc", "tika", "search-only"]
     image: swirlai/release-tika-enterprise:${TIKA_VERSION}
     container_name: swirl_tika
-    networks: ["swirl"]
+    networks: ["swirl_tika"]
 
   swirl-job:
     profiles: ["all", "setup"]
@@ -228,7 +228,7 @@ services:
       - ./scripts/swirl-load.sh:/tmp/swirl-load.sh:ro
       - ./uploads/:/app/uploads/
       - ./logs:/app/logs
-    networks: ["swirl"]
+    networks: ["swirl", "swirl_edge", "swirl_tika"]
     healthcheck:
       test: ["CMD-SHELL", "/app/swirl-health-check.sh || exit 1"]
       interval: 30s
@@ -247,7 +247,20 @@ volumes:
     driver: local
     name: swirl_seaweed_data
 
+# Three networks, so that a container reaches only what it works with:
+#   swirl        SWIRL and its data stores (PostgreSQL, Redis, Qdrant, SeaweedFS,
+#                Ollama). None of these asks its callers for a password on this
+#                network, so only SWIRL's own containers are on it.
+#   swirl_edge   SWIRL and what stands in front of it: Nginx, Certbot, MCP.
+#   swirl_tika   SWIRL and Tika, which reads documents from outside sources.
+# Nginx, Certbot, MCP and Tika cannot open a connection to the data stores.
 networks:
   swirl:
     driver: bridge
     name: swirl_network
+  swirl_edge:
+    driver: bridge
+    name: swirl_edge_network
+  swirl_tika:
+    driver: bridge
+    name: swirl_tika_network
