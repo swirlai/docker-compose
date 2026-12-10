@@ -1,6 +1,19 @@
 #!/usr/bin/env bash
 set -e
 
+# The working copy and the archive hold .env, certificate keys and the database
+# dump: nobody but the user running the backup may read them.
+umask 077
+
+function info() {
+    echo "[$(date +%Y-%m-%dT%H:%M:%S) INFO] $1"
+}
+
+function error() {
+    echo "[$(date +%Y-%m-%dT%H:%M:%S) ERROR] $1"
+    exit 1
+}
+
 # Global variables
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export SCRIPT_DIR
@@ -32,7 +45,11 @@ PG_USER="${SQL_USER:-postgres}"
 PG_DATABASE="${SQL_DATABASE:-swirl}"
 SQL_DATABASE="$PG_DATABASE"
 
-export WORKING_DIR=/tmp/backup.$DATESTAMP
+# A new directory with a name nobody can predict, readable by this user only.
+WORKING_DIR="$(mktemp -d /tmp/swirl-backup.XXXXXXXX)"
+export WORKING_DIR
+# Whatever way the script ends, the unencrypted working copy does not stay behind.
+trap 'rm -rf "$WORKING_DIR"' EXIT
 # files for process
 export SQL_DUMP_ENV_FILE=sql/$SQL_DATABASE-$DATESTAMP.sql
 export TAR_FILE=swirl-backup-$DATESTAMP.tar.gz
@@ -41,17 +58,10 @@ export TAR_FILE=swirl-backup-$DATESTAMP.tar.gz
 # Functions
 # ----------------------
 
-function info() {
-    echo "[$(date +%Y-%m-%dT%H:%M:%S) INFO] $1"
-}
-
-function error() {
-    echo "[$(date +%Y-%m-%dT%H:%M:%S) ERROR] $1"
-    exit 1
-}
-
 # Clean up on errors
 function cleanup() {
+    # Leave the working directory before removing it.
+    cd "$PARENT_DIR"
     rm -rf $WORKING_DIR
     if [ -d $WORKING_DIR ]; then
         error "Failed to clean up working directory $WORKING_DIR"
@@ -76,9 +86,11 @@ function backup_db() {
     # The client must be at least as new as the server: pg_dump refuses a
     # server newer than itself. Use the image, user and database of this
     # deployment (.env), which is what the postgres container was started with.
-    docker run --rm \
+    # -e PGPASSWORD without a value hands the variable over from this shell,
+    # so the password is not on a command line that `ps` shows.
+    PGPASSWORD="$SQL_PASSWORD" docker run --rm \
       --network=swirl_network \
-      -e PGPASSWORD=$SQL_PASSWORD \
+      -e PGPASSWORD \
       "$PG_CLIENT_IMAGE" \
       pg_dump -h "$PG_HOST" -p "$PG_PORT" -U "$PG_USER" -d "$PG_DATABASE" -F c > $SQL_DUMP_ENV_FILE
 }
@@ -95,7 +107,8 @@ function package_archive() {
   tar cfz $TAR_FILE *
   info "Encrypting backup file $TAR_FILE"
    : ${ENCRYPTION_PASSWORD:="$ADMIN_PASSWORD"}
-  echo $ENCRYPTION_PASSWORD | gpg --batch --yes --passphrase-fd 0 --symmetric --cipher-algo AES256 $TAR_FILE
+  printf '%s\n' "$ENCRYPTION_PASSWORD" | gpg --batch --yes --passphrase-fd 0 --symmetric --cipher-algo AES256 $TAR_FILE
+  chmod 600 $TAR_FILE.gpg
   mv $TAR_FILE.gpg $BACKUP_DIR
   rm $TAR_FILE
   info "Backup of $SQL_DATABASE and fileset completed successfully"

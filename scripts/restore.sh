@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -e
 
+# The unpacked backup holds .env, certificate keys and the database dump:
+# nobody but the user running the restore may read it.
+umask 077
+
 # Global variables
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 export SCRIPT_DIR
@@ -8,8 +12,11 @@ PARENT_DIR="$(dirname "$SCRIPT_DIR")"
 PARENT_DIR_NAME="$(basename "$PARENT_DIR")"
 export PARENT_DIR PARENT_DIR_NAME
 
-WORKING_DIR=/tmp/backup$(basename "$BACKUP_FILE"| sed 's/\.tar\.gz$//')
+# A new directory with a name nobody can predict, readable by this user only.
+WORKING_DIR="$(mktemp -d /tmp/swirl-restore.XXXXXXXX)"
 export WORKING_DIR
+# Whatever way the script ends, the unencrypted working copy does not stay behind.
+trap 'rm -rf "$WORKING_DIR"' EXIT
 
 # ----------------------
 # Functions
@@ -26,6 +33,8 @@ function error() {
 
 # Clean up on errors
 cleanup() {
+    # Leave the working directory before removing it.
+    cd "$PARENT_DIR"
     rm -rf $WORKING_DIR
     if [ -d $WORKING_DIR ]; then
         error "Failed to clean up working directory $WORKING_DIR"
@@ -62,9 +71,11 @@ restore_db() {
   fi
 
   # Check if the database has user tables
-  TABLE_COUNT=$(docker run --rm \
+  # -e PGPASSWORD without a value hands the variable over from this shell,
+  # so the password is not on a command line that `ps` shows.
+  TABLE_COUNT=$(PGPASSWORD="$SQL_PASSWORD" docker run --rm \
     --network=swirl_network \
-    -e PGPASSWORD=$SQL_PASSWORD \
+    -e PGPASSWORD \
     "$PG_CLIENT_IMAGE" \
     psql -h "$PG_HOST" -p "$PG_PORT" -U "$PG_USER" -d "$PG_DATABASE" -t -c "SELECT count(*) FROM pg_tables WHERE schemaname='public';" | xargs)
 
@@ -78,9 +89,9 @@ restore_db() {
 
   info "Restoring database from $DUMPFILE"
 
-  docker run --rm \
+  PGPASSWORD="$SQL_PASSWORD" docker run --rm \
     --network=swirl_network \
-    -e PGPASSWORD=$SQL_PASSWORD \
+    -e PGPASSWORD \
     -e WORKING_DIR=$WORKING_DIR \
     -e DUMPFILE=$DUMPFILE \
     -v $WORKING_DIR:/$WORKING_DIR \
@@ -106,11 +117,27 @@ function unpack_archive() {
 
   mkdir -p $WORKING_DIR
   info "Decrypting backup file $BACKUP_FILE in $WORKING_DIR"
-  gpg --batch --yes \
-    --passphrase "$ENCRYPTION_PASSWORD" \
+  # The passphrase goes to gpg on its input, as backup.sh does, not on a
+  # command line that `ps` shows.
+  printf '%s\n' "$ENCRYPTION_PASSWORD" | gpg --batch --yes \
+    --passphrase-fd 0 \
     --output $WORKING_DIR/backup.tar.gz --decrypt $BACKUP_FILE
   pushd $WORKING_DIR
   tar xvfz $WORKING_DIR/backup.tar.gz
+}
+
+# backup.sh stores the SWIRL directory under its full path. Files go back into
+# this SWIRL directory and nowhere else: the restore runs as root, and an
+# archive must not be able to write to the rest of the machine.
+function check_file_tree() {
+  FILES_SRC="${WORKING_DIR}${PARENT_DIR}"
+  if [ "${RESTORE_TO_ORIGINAL_PATHS:-false}" = "true" ]; then
+    info "RESTORE_TO_ORIGINAL_PATHS=true: files go back to the paths recorded in the backup, wherever they are."
+    return 0
+  fi
+  if [ ! -d "$FILES_SRC" ]; then
+    error "This backup does not hold the directory $PARENT_DIR, so it was taken from a SWIRL directory at another path. Nothing was restored. Run restore.sh from a SWIRL directory at the original path, or set RESTORE_TO_ORIGINAL_PATHS=true to write the files back to the paths recorded in the backup."
+  fi
 }
 # ----------------------
 # Main
@@ -145,6 +172,7 @@ trap 'cleanup' ERR
 systemctl stop swirl
 check_environment
 unpack_archive
+check_file_tree
 restore_db
 
 
@@ -154,7 +182,11 @@ rm -rf $WORKING_DIR/sql
 rm -f $WORKING_DIR/backup.tar.gz
 
 # Restore files
-rsync -rvlHtogpc $WORKING_DIR/ /
+if [ "${RESTORE_TO_ORIGINAL_PATHS:-false}" = "true" ]; then
+  rsync -rvlHtogpc $WORKING_DIR/ /
+else
+  rsync -rvlHtogpc "$FILES_SRC/" "$PARENT_DIR/"
+fi
 
 info "Restore complete"
 cleanup
