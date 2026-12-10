@@ -106,6 +106,39 @@ else
     log ".env file already exists."
 fi
 
+# DS-5790: a .env that was written by hand (cp env.example .env, or cloud-init
+# on a VM) has no SECRET_KEY either. If nothing of SWIRL has run on this machine
+# yet, give it one now. A deployment that has already run keeps the key it is
+# running on: changing it signs everyone out, so that is left to the operator.
+if ! grep -Eq "^[[:space:]]*(export[[:space:]]+)?SECRET_KEY=[\"']?[^\"'[:space:]#]" "$ENV_FILE"; then
+  __SWIRL_HAS_RUN=unknown
+  if __SWIRL_VOLUMES="$("${DOCKER_BIN:-docker}" volume ls -q 2>/dev/null)" && \
+     __SWIRL_CONTAINERS="$("${DOCKER_BIN:-docker}" ps -a --format '{{.Names}}' 2>/dev/null)"; then
+    if printf '%s\n%s\n' "$__SWIRL_VOLUMES" "$__SWIRL_CONTAINERS" | grep -Eq '^(swirl_db_data|swirl_qdrant_data|swirl_seaweed_data|swirl_app)$'; then
+      __SWIRL_HAS_RUN=yes
+    else
+      __SWIRL_HAS_RUN=no
+    fi
+  fi
+  if [ "$__SWIRL_HAS_RUN" = "no" ]; then
+    if command -v openssl >/dev/null 2>&1; then
+      __NEW_SECRET_KEY="$(openssl rand -hex 32)"
+    else
+      __NEW_SECRET_KEY="$(LC_ALL=C tr -dc 'a-f0-9' < /dev/urandom | head -c 64)"
+    fi
+    if [ "${#__NEW_SECRET_KEY}" -ge 64 ]; then
+      printf '\n# Generated for this deployment on first run. Keep it; every SWIRL container reads it.\nSECRET_KEY="%s"\n' "$__NEW_SECRET_KEY" >> "$ENV_FILE"
+      log "Generated a SECRET_KEY for this deployment in .env (it had none, and SWIRL has not run here yet)."
+    else
+      error "Could not generate a SECRET_KEY. Set SECRET_KEY in .env yourself (see env.example)."
+    fi
+    unset __NEW_SECRET_KEY
+  else
+    log "WARNING: .env has no SECRET_KEY, so SWIRL runs on the key built into the image, which is the same in every copy of SWIRL. This deployment has run before, so none was generated: setting one signs everyone out once. See SECRET_KEY in env.example."
+  fi
+  unset __SWIRL_HAS_RUN __SWIRL_VOLUMES __SWIRL_CONTAINERS
+fi
+
 # Load environment variables from .env
 log "Loading env file $ENV_FILE and sourcing shared functions..."
 source "$ENV_FILE"

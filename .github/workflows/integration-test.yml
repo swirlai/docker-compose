@@ -218,6 +218,19 @@ jobs:
       # docker-compose.yml puts the data stores on SWIRL's own network. A container
       # on the network of Nginx, Certbot and MCP, or on Tika's, must reach SWIRL
       # and none of the data stores.
+      # The workflow writes .env itself, without a SECRET_KEY, as an operator who
+      # copies env.example does. The start script has to add one, and SWIRL has
+      # to be running on it and not on the key built into the image.
+      - name: Check the deployment got its own SECRET_KEY
+        run: |
+          n="$(grep -cE '^SECRET_KEY="[a-f0-9]{64}"$' .env || true)"
+          [ "$n" = "1" ] || { echo "::error::.env holds $n generated SECRET_KEY lines, expected 1"; exit 1; }
+          want="$(sed -nE 's/^SECRET_KEY="([a-f0-9]{64})"$/\1/p' .env | sha256sum | cut -c1-12)"
+          got="$(docker exec swirl_app sh -c 'printf "%s\n" "$SECRET_KEY"' | sha256sum | cut -c1-12)"
+          [ "$want" = "$got" ] || { echo "::error::swirl_app does not run on the SECRET_KEY in .env"; exit 1; }
+          echo "swirl_app runs on the generated key (fingerprint $got)"
+          grep -c 'Generated a SECRET_KEY' swirl-service.out
+
       - name: Check which networks reach the data stores
         run: |
           set -euo pipefail
