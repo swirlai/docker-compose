@@ -25,6 +25,11 @@ on:
 
   workflow_dispatch:
 
+# The job checks the repository out; its Docker Hub and license secrets are
+# passed to the steps that need them. It writes nothing back to GitHub.
+permissions:
+  contents: read
+
 jobs:
   compose-test:
     name: Compose Test (${{ matrix.scenario.name }})
