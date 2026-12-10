@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# The bundle holds the .env copy, certificate keys and the extracted
+# authenticators and providers with their secrets: its owner only.
+umask 077
+
 PROG="$(basename "$0")"
 
 log() {

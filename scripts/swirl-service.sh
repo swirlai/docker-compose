@@ -77,6 +77,7 @@ if [ ! -f "$ENV_FILE" ]; then
 
   if [ -f "$EXAMPLE_ENV_FILE" ]; then
     cp "$EXAMPLE_ENV_FILE" "$ENV_FILE"
+    chmod 600 "$ENV_FILE"
     log ".env file created successfully."
     # DS-5786: give this deployment its own Django SECRET_KEY. Without one in
     # .env, SWIRL runs on the key built into the image, which is the same in
@@ -100,6 +101,17 @@ if [ ! -f "$ENV_FILE" ]; then
   fi
 else
   log ".env file already exists."
+fi
+
+# .env holds the license, passwords, SECRET_KEY and tokens. Other users of this
+# machine must not be able to read it: take away group and other access if an
+# earlier version of the bundle, or a plain cp, left it open.
+if [ -n "$(find "$ENV_FILE" -maxdepth 0 -perm -004 -o -maxdepth 0 -perm -040 2>/dev/null)" ]; then
+  if chmod go-rwx "$ENV_FILE" 2>/dev/null; then
+    log "Restricted $ENV_FILE to its owner (it was readable by other users of this machine)."
+  else
+    error "$ENV_FILE is readable by other users of this machine and could not be restricted. Run: chmod 600 $ENV_FILE"
+  fi
 fi
 
 # Load environment variables from .env

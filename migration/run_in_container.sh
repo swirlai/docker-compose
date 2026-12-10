@@ -53,3 +53,8 @@ sudo docker run --rm \
     cd /app
     ./migration/'"$PHASE"'.sh "$@"' bash "$@" \
   2>&1 | tee -a "$LOG_FILE"
+
+# The extract and its translations hold client secrets, API keys and passwords
+# of the authenticators and providers. The container writes them as root,
+# readable by everyone: restrict them to their owner.
+sudo find ./migration -maxdepth 1 -type f \( -name '*.json' -o -name 'env_*.bak' \) -exec chmod 600 {} +

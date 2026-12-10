@@ -79,6 +79,8 @@ if [ ! -f "$ENV_FILE" ]; then
 
     if [ -f "$EXAMPLE_ENV_FILE" ]; then
         cp "$EXAMPLE_ENV_FILE" "$ENV_FILE"
+        # .env holds the license, passwords, SECRET_KEY and tokens: its owner only.
+        chmod 600 "$ENV_FILE"
         log ".env file created successfully."
         # DS-5786: give this deployment its own Django SECRET_KEY. Without one in
         # .env, SWIRL runs on the key built into the image, which is the same in

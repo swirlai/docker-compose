@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+# The copies made here are .env and the certificate keys: their owner only.
+umask 077
+
 PROG="$(basename "$0")"
 
 log() {
