@@ -8,7 +8,9 @@
 #   deployment_YYYY-MM-DD_HHMM.tar.gz
 #
 # The migration archive contains only migration/
-# The deployment archive contains the entire working directory
+# The deployment archive contains the working directory without what belongs
+# to one installation: .env, certificates and keys, backups, logs, uploads,
+# set-up flags and the files the migration scripts write.
 
 FROM ?=
 TO   ?=
@@ -40,6 +42,23 @@ deployment:
 	tar czf $(DEPLOY_TAR) \
 		--exclude=.git \
 		--exclude='*.tar.gz' \
+		--exclude=./.env \
+		--exclude='./.env.*' \
+		--exclude='./.swirl-*' \
+		--exclude=./backups \
+		--exclude=./certbot/conf \
+		--exclude=./certbot/work \
+		--exclude=./certbot/logs \
+		--exclude=./certbot/run \
+		--exclude=./nginx/certificates \
+		--exclude=./nginx/nginx.template \
+		--exclude=./logs \
+		--exclude=./uploads \
+		--exclude=./rollback \
+		--exclude='./migration/env_*.bak' \
+		--exclude='./migration/certs_*' \
+		--exclude='./migration/*.json' \
+		--exclude=./migration/logs \
 		.
 upgrade:
 	tar czf $(UPGRADE_TAR_NAME) \
