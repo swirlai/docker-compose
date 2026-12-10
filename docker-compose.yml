@@ -187,7 +187,11 @@ services:
     env_file:
       - .env
     networks: ["swirl"]
-    command: ["python", "swirl.py", "migrate", "-v"]
+    # Stops a new installation that has no SECRET_KEY in .env, then runs the
+    # migrations. SWIRL waits for this container to finish successfully.
+    command: ["/bin/bash", "/tmp/swirl-init.sh"]
+    volumes:
+      - ./scripts/swirl-init.sh:/tmp/swirl-init.sh:ro
 
   swirl:
     profiles: ["all", "svc", "swirl", "search-only"]

@@ -138,6 +138,24 @@ jobs:
       # one-time setup profile, computes the active profiles from .env and runs compose up (foreground).
       # Nginx publishes ports 80 and 443 of the runner. When Docker cannot bind
       # one of them, this shows what holds it.
+      # "docker compose up -d" does not go through the start scripts, so nothing
+      # generates a SECRET_KEY on that path. The set-up container has to stop a
+      # new installation that has none. Everything is removed again afterwards,
+      # so the real start below is still a first start.
+      - name: Check a first install without a SECRET_KEY is refused
+        run: |
+          ! grep -qE '^SECRET_KEY=' .env || { echo "::error::.env already has a SECRET_KEY; this check needs one without"; exit 1; }
+          docker compose --profile db up -d postgres
+          set +e
+          docker compose run --rm --no-deps swirl-init > init-refused.out 2>&1
+          rc=$?
+          set -e
+          cat init-refused.out
+          docker compose --profile all down -v --remove-orphans
+          [ "$rc" != "0" ] || { echo "::error::swirl-init ran on a new installation without a SECRET_KEY"; exit 1; }
+          grep -q 'new installation and .env has no SECRET_KEY' init-refused.out || { echo "::error::swirl-init failed for another reason"; exit 1; }
+          ! grep -q 'Applying ' init-refused.out || { echo "::error::migrations ran before the check"; exit 1; }
+
       - name: Show what holds ports 80 and 443 before the start
         run: |
           echo "--- runner: who holds ports 80 and 443 (before the start)"
@@ -230,6 +248,14 @@ jobs:
           [ "$want" = "$got" ] || { echo "::error::swirl_app does not run on the SECRET_KEY in .env"; exit 1; }
           echo "swirl_app runs on the generated key (fingerprint $got)"
           grep -c 'Generated a SECRET_KEY' swirl-service.out
+
+      # The other half: a deployment that already has its database and no
+      # SECRET_KEY must not be stopped by the check.
+      - name: Check an existing deployment without a SECRET_KEY is let through
+        run: |
+          docker compose run --rm --no-deps -e SECRET_KEY= -e SWIRL_INIT_CHECK_ONLY=1 swirl-init > init-existing.out 2>&1 || { cat init-existing.out; echo "::error::swirl-init stopped an existing deployment"; exit 1; }
+          cat init-existing.out
+          grep -q 'already holds a SWIRL installation' init-existing.out
 
       - name: Check which networks reach the data stores
         run: |

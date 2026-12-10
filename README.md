@@ -22,7 +22,7 @@ cd swirl-enterprise-compose
 cp env.example .env
 ```
 
-Edit `.env` and set the REQUIRED values: `SWIRL_LICENSE` (the signed license JSON from SWIRL), `ADMIN_PASSWORD`, `SQL_USER`, and `SQL_PASSWORD`. Also give the deployment its own `SECRET_KEY` (`echo "SECRET_KEY=\"$(openssl rand -hex 32)\"" >> .env`); the service scripts do this themselves when they create `.env`. To enable the MCP server, also set `MCP_ENABLED=true` and `SWIRL_MCP_TOKEN`.
+Edit `.env` and set the REQUIRED values: `SWIRL_LICENSE` (the signed license JSON from SWIRL), `ADMIN_PASSWORD`, `SQL_USER`, and `SQL_PASSWORD`. Also give the deployment its own `SECRET_KEY` (`echo "SECRET_KEY=\"$(openssl rand -hex 32)\"" >> .env`). With `docker compose up -d` this step is required: a new installation without a `SECRET_KEY` is stopped before SWIRL starts, and `docker compose logs swirl-init` says why. The service scripts (`scripts/install.sh`, `scripts/swirl-service.sh`) add one themselves at the first start. To enable the MCP server, also set `MCP_ENABLED=true` and `SWIRL_MCP_TOKEN`.
 
 ```sh
 docker compose pull
