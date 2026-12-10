@@ -136,6 +136,15 @@ jobs:
 
       # Start the stack the way a customer does: the service script renders the nginx template, adds the
       # one-time setup profile, computes the active profiles from .env and runs compose up (foreground).
+      # Nginx publishes ports 80 and 443 of the runner. When Docker cannot bind
+      # one of them, this shows what holds it.
+      - name: Show what holds ports 80 and 443 before the start
+        run: |
+          echo "--- runner: who holds ports 80 and 443 (before the start)"
+          sysctl net.ipv4.ip_local_port_range net.ipv4.ip_unprivileged_port_start 2>/dev/null || true
+          sudo ss -H -tanp 2>/dev/null | awk '$4 ~ /:(80|443)$/' || true
+          docker version --format 'docker {{.Server.Version}}' || true
+
       - name: Start the stack via scripts/swirl-service.sh
         run: |
           set -euo pipefail
@@ -165,6 +174,29 @@ jobs:
           [ -z "${MISSING:-}" ] || { echo "::error::services never started: $MISSING"; tail -60 swirl-service.out; exit 1; }
           echo "--- swirl-service.sh output so far ---"
           grep -E 'template|profiles|ERROR' swirl-service.out || true
+
+      # Docker reports a port it cannot bind within a minute or two. Stop then,
+      # with the list of what holds the port, and not after the health timeout.
+      - name: Stop early if Docker could not publish a port
+        run: |
+          for i in $(seq 1 40); do
+            if grep -q 'failed to bind host port' swirl-service.out; then
+              echo "::error::$(grep -m1 -o 'failed to bind host port.*' swirl-service.out)"
+              echo "--- runner: every socket on ports 80 and 443, right now"
+              sudo ss -H -tanp | awk '$4 ~ /:(80|443)$/' || true
+              echo "--- listeners"; sudo ss -H -ltnp | head -40 || true
+              echo "--- docker: port mappings and networks"
+              docker ps -a --format '{{.Names}}\t{{.Status}}\t{{.Ports}}' || true
+              docker network ls || true
+              sudo iptables -t nat -S DOCKER 2>/dev/null | head -20 || sudo nft list ruleset 2>/dev/null | grep -E 'dport (80|443)' | head || true
+              ps -eo pid,ppid,etimes,cmd | grep -E 'docker-proxy|nginx|:443' | grep -v grep || true
+              exit 1
+            fi
+            [ "$(docker inspect -f '{{.State.Status}}' swirl_app 2>/dev/null)" = "running" ] && \
+              { [ "${{ matrix.scenario.USE_NGINX }}" != "true" ] || [ "$(docker inspect -f '{{.State.Status}}' swirl_nginx 2>/dev/null)" = "running" ]; } && { echo "ports published after ${i}x5s"; exit 0; }
+            sleep 5
+          done
+          echo "no port error and the containers are not running yet; the health wait decides"
 
       - name: Wait for services to become healthy
         env:
@@ -272,6 +304,10 @@ jobs:
       - name: Show container state and logs on failure
         if: failure()
         run: |
+          echo "--- runner: who holds ports 80 and 443 (after the failure)"
+          sysctl net.ipv4.ip_local_port_range net.ipv4.ip_unprivileged_port_start 2>/dev/null || true
+          sudo ss -H -tanp 2>/dev/null | awk '$4 ~ /:(80|443)$/' || true
+          docker version --format 'docker {{.Server.Version}}' || true
           docker compose --profile all ps -a
           echo "===== swirl-service.sh output (tail) ====="
           tail -80 swirl-service.out || true
