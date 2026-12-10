@@ -3,6 +3,8 @@ events {
 }
 
 http {
+  # Do not tell callers which Nginx version this is (Server header, error pages).
+  server_tokens off;
 
   # Docker embedded DNS resolver (prevents startup failure if upstream isn't resolvable yet)
   resolver 127.0.0.11 valid=10s ipv6=off;
