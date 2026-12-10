@@ -16,7 +16,11 @@ services:
     networks: ["swirl"]
     volumes:
       - ./nginx/nginx.template:/etc/nginx/nginx.template:ro
-      - ./nginx/docker-entrypoint.sh:/tmp/docker-entrypoint.sh
+      # The TLS template and Certbot's reload signal: Nginx switches to TLS and
+      # reloads by itself when a certificate is issued or renewed.
+      - ./nginx/nginx-template.tls:/etc/nginx/nginx-template.tls:ro
+      - ./certbot/run/:/var/run/certbot/:ro
+      - ./nginx/docker-entrypoint.sh:/tmp/docker-entrypoint.sh:ro
       - ./certbot/conf/:/etc/letsencrypt/:ro
       - ./certbot/www/:/var/www/certbot/:ro
       - ./nginx/certificates/ssl/:/etc/nginx/ssl/:ro
@@ -52,21 +56,6 @@ services:
       nginx:
         condition: service_started
 
-  nginx_reloader:
-    profiles: ["all", "nginx", "certbot"]
-    image: alpine:3.20
-    container_name: swirl_nginx_reloader
-    restart: always
-    volumes:
-      - /var/run/docker.sock:/var/run/docker.sock
-      - ./certbot/run/:/var/run/certbot
-      - ./nginx/:/nginx
-    environment:
-      SWIRL_FQDN: ${SWIRL_FQDN}
-    entrypoint: ["/bin/sh", "/nginx/reloader.sh"]
-    depends_on:
-      nginx:
-        condition: service_started
   postgres:
     profiles: ["all", "db"]
     image: postgres:${POSTGRES_VERSION:-16}

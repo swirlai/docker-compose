@@ -12,7 +12,7 @@
 # ----------------------
 # - Uses webroot: /var/www/certbot (shared with nginx) for HTTP-01 challenges.
 # - Signals nginx reloads by touching: /var/run/certbot/nginx-reload
-#   (consumed by the nginx_reloader container via inotify).
+#   (the nginx container watches it and reloads itself).
 #
 # Startup Behavior:
 # -----------------
@@ -43,7 +43,7 @@
 # - /certbot/work  : Certbot work dir
 # - /certbot/logs  : Certbot logs dir
 # - /var/www/certbot: ACME webroot (shared with nginx)
-# - /var/run/certbot: Reload signal (shared with nginx_reloader)
+# - /var/run/certbot: Reload signal (read by the nginx container)
 #
 # Troubleshooting:
 # ----------------
@@ -52,7 +52,7 @@
 #       http://nginx/.well-known/acme-challenge/_healthcheck
 # - Renew not reloading nginx:
 #     Confirm deploy-hook touched /var/run/certbot/nginx-reload and review
-#     nginx_reloader logs.
+#     nginx logs (lines starting with [nginx-reload]).
 # - Rate limits:
 #     Use CERTBOT_STAGING=true for testing/iteration.
 #
@@ -236,7 +236,7 @@ while true; do
     update_liveness "unhealthy"
   fi
 
-  # In test mode, force the reload signal so you can exercise the reloader path
+  # In test mode, force the reload signal so you can exercise the reload path
   # even when certbot decides no renewal is due.
   if [ "${CERTBOT_RENEW_TEST:-false}" = "true" ]; then
     date > "$RELOAD_FILE"

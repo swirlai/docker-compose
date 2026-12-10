@@ -261,4 +261,6 @@ COMPOSE_PROFILES="$(get_active_profiles)"
 
 # Final startup
 log "Docker Compose Up with profiles: $COMPOSE_PROFILES"
-COMPOSE_PROFILES="$COMPOSE_PROFILES" "${DOCKER_BIN}" compose -f "$COMPOSE_FILE" up --pull never
+# --remove-orphans: a container of a service this bundle no longer defines
+# (swirl_nginx_reloader, which had the Docker socket) is removed, not left running.
+COMPOSE_PROFILES="$COMPOSE_PROFILES" "${DOCKER_BIN}" compose -f "$COMPOSE_FILE" up --pull never --remove-orphans
