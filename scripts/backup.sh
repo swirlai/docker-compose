@@ -23,6 +23,15 @@ source $ENV_FILE
 
 
 
+# Database connection, as the bundle's own postgres service reads it from .env
+# (docker-compose.yml). The dump file is named after the database.
+PG_CLIENT_IMAGE="postgres:${POSTGRES_VERSION:-16}"
+PG_HOST="${SQL_HOST:-postgres}"
+PG_PORT="${SQL_PORT:-5432}"
+PG_USER="${SQL_USER:-postgres}"
+PG_DATABASE="${SQL_DATABASE:-swirl}"
+SQL_DATABASE="$PG_DATABASE"
+
 export WORKING_DIR=/tmp/backup.$DATESTAMP
 # files for process
 export SQL_DUMP_ENV_FILE=sql/$SQL_DATABASE-$DATESTAMP.sql
@@ -64,11 +73,14 @@ function backup_db() {
 
     info "Starting backup of $SQL_DATABASE to $SQL_DUMP_ENV_FILE"
     pushd $WORKING_DIR
+    # The client must be at least as new as the server: pg_dump refuses a
+    # server newer than itself. Use the image, user and database of this
+    # deployment (.env), which is what the postgres container was started with.
     docker run --rm \
       --network=swirl_network \
       -e PGPASSWORD=$SQL_PASSWORD \
-      postgres:15 \
-      pg_dump -h postgres -U postgres -d swirl -F c > $SQL_DUMP_ENV_FILE
+      "$PG_CLIENT_IMAGE" \
+      pg_dump -h "$PG_HOST" -p "$PG_PORT" -U "$PG_USER" -d "$PG_DATABASE" -F c > $SQL_DUMP_ENV_FILE
 }
 
 function backup_files() {

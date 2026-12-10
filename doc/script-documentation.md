@@ -90,7 +90,7 @@ This page documents the helper scripts used to install, run, back up, and manage
   Creates an encrypted backup of both the SWIRL database and filesystem.
   - Stops the `swirl` service to ensure a consistent snapshot
   - Ensures required containers exist; optionally starts local Postgres
-  - Uses `pg_dump` via a `postgres:15` container to dump the `swirl` DB
+  - Uses `pg_dump` via a `postgres` container of the deployment's own version (`POSTGRES_VERSION`) to dump the deployment's database (`SQL_USER`, `SQL_DATABASE`)
   - Uses `rsync` to copy the SWIRL directory tree (excluding `backups/`) into a working directory
   - Packages everything into a `tar.gz`, encrypts it with GPG (using `ENCRYPTION_PASSWORD` or `ADMIN_PASSWORD`), and writes the `.tar.gz.gpg` into the `backups/` directory
 
@@ -99,7 +99,7 @@ This page documents the helper scripts used to install, run, back up, and manage
   - Takes a single argument: the path to the encrypted backup file (`.tar.gz.gpg`)
   - Loads `.env`, stops the `swirl` service, and validates the environment
   - Decrypts the backup into a working directory and extracts it
-  - Restores the database via `pg_restore` inside a `postgres:15` container, using `--clean` when the DB already has tables
+  - Restores the database via `pg_restore` inside a `postgres` container of the deployment's own version (`POSTGRES_VERSION`), as `SQL_USER` into `SQL_DATABASE`, using `--clean` when the DB already has tables
   - Uses `rsync` to restore application files back into `/`
   - Cleans up the working directory when finished
 

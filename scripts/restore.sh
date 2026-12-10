@@ -45,8 +45,17 @@ restore_db() {
         sleep 15
     fi
 
-  # Locate the latest SQL dump file
-  DUMPFILE=$(ls -rt $WORKING_DIR/sql/swirl*sql|tail -n 1)
+  # Database connection, as the bundle's own postgres service reads it from
+  # .env (docker-compose.yml). The client must be at least as new as the
+  # server that wrote the dump.
+  PG_CLIENT_IMAGE="postgres:${POSTGRES_VERSION:-16}"
+  PG_HOST="${SQL_HOST:-postgres}"
+  PG_PORT="${SQL_PORT:-5432}"
+  PG_USER="${SQL_USER:-postgres}"
+  PG_DATABASE="${SQL_DATABASE:-swirl}"
+
+  # Locate the latest SQL dump file (named after the database it came from)
+  DUMPFILE=$(ls -rt $WORKING_DIR/sql/*.sql|tail -n 1)
   if [ -z "$DUMPFILE" ]; then
     find $WORKING_DIR/sql
     error "No SQL dump file found in $WORKING_DIR/sql"
@@ -56,8 +65,8 @@ restore_db() {
   TABLE_COUNT=$(docker run --rm \
     --network=swirl_network \
     -e PGPASSWORD=$SQL_PASSWORD \
-    postgres:15 \
-    psql -h postgres -U postgres -d swirl -t -c "SELECT count(*) FROM pg_tables WHERE schemaname='public';" | xargs)
+    "$PG_CLIENT_IMAGE" \
+    psql -h "$PG_HOST" -p "$PG_PORT" -U "$PG_USER" -d "$PG_DATABASE" -t -c "SELECT count(*) FROM pg_tables WHERE schemaname='public';" | xargs)
 
   if [ "$TABLE_COUNT" -gt 0 ]; then
     CLEAN_FLAG="--clean"
@@ -75,8 +84,8 @@ restore_db() {
     -e WORKING_DIR=$WORKING_DIR \
     -e DUMPFILE=$DUMPFILE \
     -v $WORKING_DIR:/$WORKING_DIR \
-    postgres:15 \
-    pg_restore $CLEAN_FLAG -h postgres -U postgres -d swirl -c $DUMPFILE
+    "$PG_CLIENT_IMAGE" \
+    pg_restore $CLEAN_FLAG -h "$PG_HOST" -p "$PG_PORT" -U "$PG_USER" -d "$PG_DATABASE" -c $DUMPFILE
 }
 
 function check_environment() {
