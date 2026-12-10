@@ -40,7 +40,7 @@ This page documents the helper scripts used to install, run, back up, and manage
   - Brings down all services via `docker compose --profile all down`
   - Removes the `swirl_db_data` volume
   - Shows any remaining containers with “swirl” in their name
-  - Clears `.swirl-*.flag` files
+  - Clears the set-up flag files (`.swirl-flags/*.flag`, and `.swirl-*.flag` from earlier bundles)
   Use this when you need to completely rebuild the environment from scratch.
 
 - **`check-service-health.sh`**

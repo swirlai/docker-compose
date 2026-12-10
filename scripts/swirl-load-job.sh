@@ -81,6 +81,6 @@ if [ -n "$SWIRL_MCP_TOKEN" ]; then
 fi
 
 # Mark one-time setup as complete (only reached if everything succeeded)
-FLAG_PATH="/host/.swirl-application-setup-job-complete.flag"
+FLAG_PATH="/host-flags/swirl-application-setup-job-complete.flag"
 echo "Setup complete; writing flag: $FLAG_PATH"
 touch "$FLAG_PATH"

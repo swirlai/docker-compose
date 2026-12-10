@@ -38,6 +38,6 @@ log "Showing any remaining containers with 'swirl' in the name:"
 "$DOCKER_BIN" ps -a --filter "name=swirl"
 
 log "Removing SWIRL flag files..."
-rm -f "$PARENT_DIR"/.swirl-*.flag || true
+rm -f "$PARENT_DIR"/.swirl-*.flag "$PARENT_DIR"/.swirl-flags/*.flag || true
 
 log "Done."

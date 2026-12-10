@@ -35,7 +35,7 @@ services:
       - ./certbot/conf/:/certbot/conf
       - ./certbot/www/:/var/www/certbot
       - ./certbot/run/:/var/run/certbot
-      - ./certbot/docker-entrypoint.sh:/tmp/docker-entrypoint.sh
+      - ./certbot/docker-entrypoint.sh:/tmp/docker-entrypoint.sh:ro
       - ./certbot/work/:/certbot/work
       - ./certbot/logs/:/certbot/logs
     entrypoint: ["/tmp/docker-entrypoint.sh"]
@@ -170,8 +170,11 @@ services:
       - .env
     command: ["/bin/bash","/tmp/swirl-load-job.sh"]
     volumes:
-      - ./scripts/swirl-load-job.sh:/tmp/swirl-load-job.sh
-      - ./:/host               # <-- add this (repo root visible inside container)
+      - ./scripts/swirl-load-job.sh:/tmp/swirl-load-job.sh:ro
+      # The job writes one file to the host: the flag that says set-up is done.
+      # It gets a directory for that and nothing else of the bundle (.env,
+      # certificate keys and the scripts stay out of the container).
+      - ./.swirl-flags/:/host-flags/
     networks: ["swirl"]
     depends_on:
       swirl:
@@ -221,8 +224,8 @@ services:
         condition: service_completed_successfully
     command: ["/bin/bash","/tmp/swirl-load.sh"]
     volumes:
-      - ./nginx/nginx.template:/nginx/nginx.template
-      - ./scripts/swirl-load.sh:/tmp/swirl-load.sh
+      - ./nginx/nginx.template:/nginx/nginx.template:ro
+      - ./scripts/swirl-load.sh:/tmp/swirl-load.sh:ro
       - ./uploads/:/app/uploads/
       - ./logs:/app/logs
     networks: ["swirl"]

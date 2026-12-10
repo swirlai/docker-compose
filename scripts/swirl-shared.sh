@@ -89,8 +89,11 @@ get_active_profiles() {
             exit 1
         fi
 
-        local onetime_job_flag="$PARENT_DIR/.swirl-application-setup-job-complete.flag"
-        if [ ! -f "$onetime_job_flag" ]; then
+        # The set-up job writes its flag into .swirl-flags/. A bundle before
+        # this one wrote it into the bundle directory itself: either counts.
+        local onetime_job_flag="$PARENT_DIR/.swirl-flags/swirl-application-setup-job-complete.flag"
+        local earlier_job_flag="$PARENT_DIR/.swirl-application-setup-job-complete.flag"
+        if [ ! -f "$onetime_job_flag" ] && [ ! -f "$earlier_job_flag" ]; then
             profiles="$profiles,setup"
         fi
     fi

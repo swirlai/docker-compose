@@ -112,6 +112,8 @@ ENV/
 env.bak/
 venv.bak/
 .swirl
+.swirl-flags/
+.swirl-*.flag
 .env.test.docker
 
 # Spyder project settings
