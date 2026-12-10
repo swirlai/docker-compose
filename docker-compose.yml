@@ -2,7 +2,7 @@ services:
 
   nginx:
     profiles: ["all", "nginx"]
-    image: nginx:${NGINX_VERSION:-1.27.1}
+    image: nginx:${NGINX_VERSION:-1.30.9}
     container_name: swirl_nginx
     restart: always
     ports:
@@ -28,7 +28,7 @@ services:
 
   certbot:
     profiles: ["all", "certbot"]
-    image: certbot/certbot:${CERTBOT_VERSION:-v2.11.0}
+    image: certbot/certbot:${CERTBOT_VERSION:-v5.11.0}
     container_name: swirl_certbot
     restart: always
     volumes:
