@@ -69,7 +69,12 @@ if ! python manage.py init_storage; then
   echo "WARNING: init_storage failed - cache document storage bucket not initialized" >&2
 fi
 
-# Start background workers and the Daphne web server
+# Start background workers and the Daphne web server.
+# "celery-worker" stands for the search, page-fetch, interactive and maintenance
+# workers (and the search orchestrator when it is configured). It does not
+# include the corpus worker, which indexes documents for the Semantic Cache, so
+# that one is named here. Without it, documents sent to the cache wait in the
+# queue and are never indexed.
 echo "Starting SWIRL"
-python swirl.py start celery-worker celery-healthcheck-worker celery-beats
+python swirl.py start celery-worker celery-corpus-worker celery-healthcheck-worker celery-beats
 exec daphne -b 0.0.0.0 -p ${SWIRL_PORT:-8000} swirl_server.asgi:application >> /app/logs/django.log 2>&1
