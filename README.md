@@ -129,6 +129,7 @@ sudo journalctl -f -u swirl
     - [Connecting to Microsoft IDP](doc/service-setup.md#connecting-to-microsoft-idp)
     - [Connecting to Google IDP](doc/service-setup.md#connecting-to-google-idp)
 - [Controlling SWIRL Service](doc/controlling-swirl-service.md)
+- [Upgrading to a New Release](doc/upgrading.md)
 - [Configuring the SWIRL MCP Server (optional)](doc/mcp-setup.md)
 
 # SWIRL Documentation
