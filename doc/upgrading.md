@@ -22,6 +22,14 @@ Unpack the new bundle over the SWIRL directory:
 tar xzf <new-bundle>.tar.gz -C <swirl-directory>
 ```
 
+An archive downloaded from GitHub (a tag or release `.tar.gz`) holds the files inside a folder named after the release, such as `docker-compose-5_1_0_0`. Unpack that one with `--strip-components=1`, or the files land in a new folder and the installation keeps its old ones:
+
+```bash
+tar xzf v5_1_0_0.tar.gz --strip-components=1 -C <swirl-directory>
+```
+
+Check with `ls <swirl-directory>`: there must be no `docker-compose-5_1_0_0` folder in it.
+
 If the directory is a clone of this repository, check out the tag of the new release instead.
 
 `.env`, `uploads`, the certificates and `backups` are not part of the bundle and stay as they are.
