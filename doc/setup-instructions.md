@@ -54,6 +54,13 @@ sudo ./scripts/install.sh
 
 ### 5. Install the SWIRL Docker images
 
+The SWIRL images are in private Docker Hub repositories. Sign Docker in first, with the Docker Hub user name and access token you were given for SWIRL. The script asks for both and does not show the token. A token with read-only permission is enough; the host only pulls images.
+
+```sh
+sudo ./scripts/docker-login.sh
+```
+
+Then pull the images:
 
 ```sh
 sudo ./scripts/install-docker-images.sh
@@ -115,6 +122,15 @@ SWIRL should now be running and accessible at the configured domain.  Look for a
 
 ```
 swirl_app | INFO 2025-12-02 14:33:41 server Listening on TCP address 0.0.0.0:8000
+```
+
+
+#### If the admin account is locked out
+
+SWIRL locks an account after 4 failed sign-in attempts in a row. To clear the lock, run this on the host, then sign in again:
+
+```sh
+sudo docker exec swirl_app python manage.py axes_reset
 ```
 
 ---

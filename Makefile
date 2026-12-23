@@ -31,15 +31,17 @@ DEPLOY_TS := $(shell date +"%Y-%m-%d_%H%M")
 DEPLOY_TAR := deployment_$(DEPLOY_TS).tar.gz
 
 
+# --no-xattrs: a tarball built on macOS otherwise carries extended attribute
+# headers, and tar on Linux prints a warning for each file when it unpacks them.
 .PHONY: all clean deployment
 
 all: $(TAR_NAME)
 
 $(TAR_NAME): migration/*
-	tar czf $@ migration
+	tar --no-xattrs -czf $@ migration
 
 deployment:
-	tar czf $(DEPLOY_TAR) \
+	tar --no-xattrs -czf $(DEPLOY_TAR) \
 		--exclude=.git \
 		--exclude='*.tar.gz' \
 		--exclude=./.env \
@@ -61,7 +63,7 @@ deployment:
 		--exclude=./migration/logs \
 		.
 upgrade:
-	tar czf $(UPGRADE_TAR_NAME) \
+	tar --no-xattrs -czf $(UPGRADE_TAR_NAME) \
 		--exclude=.git \
 		--exclude='*.tar.gz' \
 		updaters/swirl-upgrade-$(FROM)-to-$(TO)
