@@ -8,7 +8,7 @@ This document explains how to deploy SWIRL as a managed service on a dedicated h
 You may deploy SWIRL on:
 
 - **Linux (Ubuntu 24.04 LTS recommended)**
-  - See [Minimum System Requirements](../README.md#minimum-system-requirements)
+  - See [System Requirements](../README.md#system-requirements)
 - **macOS (Darwin)**
 
 ---
