@@ -95,15 +95,24 @@ sudo journalctl -f -u swirl
 
 # Installation
 
-## Minimum System Requirements
+## System Requirements
 
 ### Linux
 
 - **OS:** Linux platform (Ubuntu, RHEL)
-- **Processor:** +8 VCPU
-- **Memory:** +16 GB RAM
 - **Storage:** 500 GB available space
 - **Docker**: v28 or later
+- **Processor and memory:** choose a size:
+
+| Size | vCPUs | Memory | What it is for |
+|---|---|---|---|
+| Minimum | 8 | 16 GB | Evaluation or a small team |
+| Recommended | 16 | 32 GB | Runs the default configuration with headroom |
+| Large deployments | 32 | 64 GB | Room to raise the worker settings for heavier use |
+
+How many searches SWIRL runs at the same time is set by its worker settings in `.env`, not by the host size alone; the defaults are the same at every size. A larger host gives those workers more room, and lets you raise them.
+
+Choose 32 GB of memory or more if you use the local AI models that come with SWIRL. On a physical server, count hardware threads as vCPUs.
 
 ### MacOS
 
